@@ -85,13 +85,10 @@ final class Hle {
         final int xs = sx + a5, ys = sy + a6;
         int x0 = Math.max(xs, Math.max(cx1, 0)), x1 = Math.min(xs + w - 1, Math.min(cx1 + cw - 1, sw - 1));
         int y0 = Math.max(ys, Math.max(cy1, 0)), y1 = Math.min(ys + h - 1, Math.min(cy1 + ch - 1, sh - 1));
-        final int base = src + off * 2;
+        final int base = src + off * 2, count = x1 - x0 + 1;
         for (int y = y0; y <= y1; y++) {
             int sa = base + 2 * (w * (y - ys) + (x0 - xs)), da = dst + 2 * (y * sw + x0);
-            for (int x = x0; x <= x1; x++, sa += 2, da += 2) {
-                int p = m.read16(sa);
-                if (p != KEY) m.write16(da, p);
-            }
+            m.blit16(da, sa, count, KEY);
         }
         ret(c);
         return true;
