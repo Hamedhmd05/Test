@@ -1,0 +1,45 @@
+Subway en J2ME : prototype 0.3 (optimisations de vitesse), correctif 1 : Hle.java compatible CLDC (RuntimeException(String))
+
+Installation : remplacer TOUT le dossier src/ de la 0.2 par celui-ci (les Aot0/1/2.java ont changé aussi).
+Garder tels quels vos res/code.bin et res/res.bin (non inclus ici). MANIFEST.MF : version 0.3.0.
+Compilation, prévérification et touches : comme pour la 0.2.
+
+Ce qui change
+1. Hle.java (nouveau) : deux fonctions du moteur de rendu, auparavant émulées instruction par instruction,
+   sont maintenant exécutées directement en Java.
+   - 0x3f870 : test « point dans un rectangle ».
+   - 0x3f894 : copie de pixels 16 bits avec découpage et couleur transparente 0xF81F. La boucle ne parcourt
+     que la zone visible.
+   Les valeurs hors du domaine sûr (plus de 2^26) retombent sur l'émulation d'origine.
+2. Aot.java : les blocs traduits s'enchaînent dans une boucle, sans repasser par ArmInterpreter à chaque bloc.
+3. Aot0/1/2.java : 1050 appels à conditionPassed() remplacés par le test équivalent sur les bits de cpsr.
+4. GuestMemory.fill16 et MreGfx.rect : remplissage de rectangles par lignes entières.
+5. ArmInterpreter : champ stopAt (utilisé seulement par le mode de vérification de Hle).
+
+Résultats mesurés (JDK 21 de bureau avec -Xint, c'est-à-dire sans JIT, comme une JVM de téléphone ;
+jamais mesuré sur un vrai téléphone)
+   Phase de jeu (tours 160 à 260) : 85,9 s -> 39,4 s (blocs enchaînés + Hle) -> 27,4 s (version complète).
+   Soit environ 3,1 fois plus vite. Instructions émulées sur cette phase : 591 M -> 164 M.
+   Le gain est plus faible dans les menus (environ 16 % sur les 160 premiers tours).
+
+Vérifications
+   - Hle : 14 384 appels comparés un par un à l'émulation d'origine (pixels et registres) : 0 différence.
+   - Image finale identique à la 0.2 après 200 tours (empreinte 3962fd11).
+   - MreGfx.rect et GuestMemory.fill16 : 20 000 et 5 000 cas aléatoires comparés à l'ancienne version : 0 différence.
+   - Compilé avec des stubs MIDP sur un JDK de bureau. Non compilé avec une cible CLDC, ni prévérifié.
+
+Outils (dossier tools/, bureau uniquement, ne pas mettre dans le jar)
+   Bench.java : banc d'essai sans écran. Il doit être compilé dans le paquet fpmre avec les sources,
+   dans un dossier contenant res.bin et code.bin. Exemples :
+     java -Xint fpmre.Bench 600 aot x ticks=200        mesure déterministe
+     java fpmre.Bench 20 aot verify                    compare Hle à l'émulation
+   RectTest.java : test aléatoire du remplissage. Nécessite l'ancienne méthode rectSlow
+   (copie de rect de la 0.2), absente de la 0.3.
+
+Limites
+   - Pas de son, pas de sauvegarde, pas de stylet (inchangé).
+   - La mémoire demandée est inchangée (environ 2,6 Mo pour le jeu) : sur un téléphone à peu de tas, le jeu peut
+     ne pas démarrer.
+   - Le temps restant se répartit entre les appels graphiques MRE (MreGfx), l'accès mémoire
+     (GuestMemory.read16/write16) et les blocs traduits. Pistes suivantes : registres en variables locales
+     dans les blocs, conversion de l'écran par bandes, copie de lignes entières.
