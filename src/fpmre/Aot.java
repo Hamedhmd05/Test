@@ -11,7 +11,17 @@ final class Aot {
         for (;;) {
             int pc = r[15];
             if (pc == hook || pc == 0xd4 || pc == c.stopAt) break;
-            if ((pc == Hle.RECT || pc == Hle.BLIT) && Hle.enabled && (s.cpsr & ArmState.T) == 0 && Hle.call(c, pc)) { total += pc == Hle.RECT ? 9 : 64; if (total >= limit) break; continue; }
+            if ((pc == Hle.RECT || pc == Hle.BLIT) && Hle.enabled && (s.cpsr & ArmState.T) == 0) {
+    if (pc == Hle.RECT) {
+        Hle.rect(c);
+        total += 9;
+    } else {
+        Hle.blit(c);
+        total += 64;
+    }
+    if (total >= limit) break;
+    continue;
+}
             int k = pc | ((s.cpsr & ArmState.T) != 0 ? 1 : 0);
             int n;
             if (k <= 204628) n = Aot0.run(c, k);
